@@ -9,7 +9,7 @@ import logging
 from typing import Any
 
 from aiohttp import web
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import KEY_HASS, HomeAssistantView
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_PORT, CONF_USERNAME, Platform
 from homeassistant.core import HomeAssistant
@@ -65,7 +65,7 @@ class UnivewAlarmView(HomeAssistantView):
 
     async def post(self, request: web.Request) -> web.Response:
         """Handle alarm push from NVR."""
-        hass: HomeAssistant = request.app["hass"]
+        hass: HomeAssistant = request.app[KEY_HASS]
         try:
             body = await request.json()
         except Exception:
@@ -106,7 +106,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         use_https=entry.data.get(CONF_USE_HTTPS, False),
     )
 
-    coordinator = UnivewCoordinator(hass, device)
+    coordinator = UnivewCoordinator(hass, device, entry)
 
     try:
         await coordinator.async_setup()
@@ -123,7 +123,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     dev_info = coordinator.device_info_data
     serial = entry.data.get("serial", entry.entry_id)
     device_registry = dr.async_get(hass)
-    device_registry.async_get_or_create(
+    hub_device = device_registry.async_get_or_create(
         config_entry_id=entry.entry_id,
         identifiers={(DOMAIN, serial)},
         manufacturer=dev_info.get("Manufacturer", MANUFACTURER),
@@ -131,6 +131,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         name=entry.title,
         sw_version=dev_info.get("FirmwareVersion", ""),
     )
+    coordinator.hub_device_id = hub_device.id
 
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     

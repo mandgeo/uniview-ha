@@ -23,10 +23,9 @@ import logging
 from homeassistant.components.camera import Camera, CameraEntityFeature
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import DOMAIN, MANUFACTURER
+from .const import DOMAIN
 from .coordinator import UnivewCoordinator
 from .isapi import UnivewError
 
@@ -79,17 +78,11 @@ class UnivewCamera(Camera):
         self._stream_id = stream_id
 
         serial = entry.data.get("serial", entry.entry_id)
-        dev_info = coordinator.device_info_data
 
         self._attr_unique_id = f"{serial}_cam_ch{channel_id}_stream{stream_id}"
         self._attr_name = f"{stream_label} Stream"
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{serial}_ch{channel_id}")},
-            name=f"{entry.title} — {channel_name}",
-            manufacturer=dev_info.get("Manufacturer", MANUFACTURER),
-            model=dev_info.get("DeviceModel", ""),
-            sw_version=dev_info.get("FirmwareVersion", ""),
-            via_device=(DOMAIN, serial),
+        self._attr_device_info = coordinator.build_channel_device_info(
+            entry, channel_id, channel_name
         )
 
     async def stream_source(self) -> str | None:

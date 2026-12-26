@@ -87,9 +87,7 @@ def _get_camera_pairs(
     main_map: dict[str, str] = {}
     name_map: dict[str, str] = {}
 
-    for ent in ent_reg.entities.values():
-        if ent.config_entry_id != entry.entry_id:
-            continue
+    for ent in er.async_entries_for_config_entry(ent_reg, entry.entry_id):
         if ent.domain != "camera":
             continue
 

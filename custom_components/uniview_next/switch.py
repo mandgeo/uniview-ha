@@ -7,10 +7,9 @@ from typing import Any
 from homeassistant.components.switch import SwitchEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
-from .const import ALARM_EVENTS, DOMAIN, MANUFACTURER
+from .const import ALARM_EVENTS, DOMAIN
 from .coordinator import UnivewCoordinator
 from .isapi import UnivewDevice, UnivewError
 
@@ -66,18 +65,12 @@ class UnivewDetectionSwitch(SwitchEntity):
         self._is_on: bool | None = None  # None = unknown until first update
 
         serial = entry.data.get("serial", entry.entry_id)
-        dev_info = coordinator.device_info_data
 
         self._attr_unique_id = f"{serial}_switch_ch{channel_id}_{event_key}"
         self._attr_name = f"{event_info['label']} Switch"
         self._attr_icon = event_info["icon"]
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{serial}_ch{channel_id}")},
-            name=f"{entry.title} — {channel_name}",
-            manufacturer=dev_info.get("Manufacturer", MANUFACTURER),
-            model=dev_info.get("DeviceModel", ""),
-            sw_version=dev_info.get("FirmwareVersion", ""),
-            via_device=(DOMAIN, serial),
+        self._attr_device_info = coordinator.build_channel_device_info(
+            entry, channel_id, channel_name
         )
 
     @property

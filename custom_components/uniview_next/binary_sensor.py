@@ -10,17 +10,15 @@ the sensor resets automatically after AUTO_OFF_SECONDS seconds.
 from __future__ import annotations
 
 import logging
-from datetime import timedelta
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass, BinarySensorEntity
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
-from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
-from .const import ALARM_EVENTS, AUTO_OFF_SECONDS, DOMAIN, EVENT_UNIVIEW_ALARM, MANUFACTURER
+from .const import ALARM_EVENTS, AUTO_OFF_SECONDS, DOMAIN, EVENT_UNIVIEW_ALARM
 from .coordinator import UnivewCoordinator
 
 _LOGGER = logging.getLogger(__name__)
@@ -72,7 +70,6 @@ class UnivewAlarmBinarySensor(CoordinatorEntity, BinarySensorEntity):
         self._auto_off_cancel = None  # handle to cancel pending auto-off
 
         serial = entry.data.get("serial", entry.entry_id)
-        dev_info = coordinator.device_info_data
 
         self._attr_unique_id = f"{serial}_ch{channel_id}_{event_key}"
         self._attr_name = event_info["label"]
@@ -82,13 +79,8 @@ class UnivewAlarmBinarySensor(CoordinatorEntity, BinarySensorEntity):
         except ValueError:
             self._attr_device_class = BinarySensorDeviceClass.MOTION
 
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, f"{serial}_ch{channel_id}")},
-            name=f"{entry.title} — {ch_name}",
-            manufacturer=dev_info.get("Manufacturer", MANUFACTURER),
-            model=dev_info.get("DeviceModel", ""),
-            sw_version=dev_info.get("FirmwareVersion", ""),
-            via_device=(DOMAIN, serial),
+        self._attr_device_info = coordinator.build_channel_device_info(
+            entry, channel_id, ch_name
         )
 
     @property

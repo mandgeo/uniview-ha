@@ -33,7 +33,7 @@ Developed with the assistance of [Claude](https://claude.ai) (Anthropic AI).
 
 ## Requirements
 
-- Home Assistant 2023.6 or newer
+- Home Assistant 2026.8 or newer
 - Uniview NVR or IPC with LAPI v4 support
 - HTTP access to the NVR from the HA host (port 80 by default)
 - `stream:` integration enabled in HA (for live video)

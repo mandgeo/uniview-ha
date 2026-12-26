@@ -5,10 +5,13 @@ import logging
 from datetime import timedelta
 from typing import Any
 
+from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers.device_registry import DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
-from .const import DOMAIN, SCAN_INTERVAL_SECONDS
+from .const import DOMAIN, MANUFACTURER, SCAN_INTERVAL_SECONDS
 from .isapi import UnivewDevice, UnivewError
 
 _LOGGER = logging.getLogger(__name__)
@@ -35,16 +38,23 @@ class UnivewCoordinator(DataUpdateCoordinator):
     }
     """
 
-    def __init__(self, hass: HomeAssistant, device: UnivewDevice) -> None:
+    def __init__(
+        self,
+        hass: HomeAssistant,
+        device: UnivewDevice,
+        config_entry: ConfigEntry | None = None,
+    ) -> None:
         super().__init__(
             hass,
             _LOGGER,
+            config_entry=config_entry,
             name=DOMAIN,
             update_interval=timedelta(seconds=SCAN_INTERVAL_SECONDS),
         )
         self.device = device
         self.channels: list[dict[str, Any]] = []
         self.device_info_data: dict[str, Any] = {}
+        self.hub_device_id: str | None = None
 
     async def async_setup(self) -> None:
         """Initial setup: fetch device info and build channel list.
@@ -93,6 +103,53 @@ class UnivewCoordinator(DataUpdateCoordinator):
             if int(ch.get("ID", -1)) == channel_id:
                 return ch.get("Name", ch.get("DeviceName", f"Camera {channel_id}"))
         return f"Camera {channel_id}"
+
+    def get_hub_device_id(self, entry: ConfigEntry) -> str | None:
+        """Return the parent hub device registry ID, resolving it if needed."""
+        if self.hub_device_id is not None:
+            return self.hub_device_id
+
+        serial = entry.data.get("serial", entry.entry_id)
+        device_registry = dr.async_get(self.hass)
+        if hasattr(device_registry, "async_get_device_by_identifier"):
+            parent = device_registry.async_get_device_by_identifier(
+                (DOMAIN, serial), entry.entry_id
+            )
+        else:
+            parent = device_registry.async_get_device(identifiers={(DOMAIN, serial)})
+
+        if parent is not None:
+            self.hub_device_id = parent.id
+        return self.hub_device_id
+
+    def build_channel_device_info(
+        self,
+        entry: ConfigEntry,
+        channel_id: int,
+        channel_name: str,
+    ) -> DeviceInfo:
+        """Build DeviceInfo for a channel linked to the hub via via_device_id."""
+        serial = entry.data.get("serial", entry.entry_id)
+        dev_info = self.device_info_data
+        hub_device_id = self.get_hub_device_id(entry)
+
+        if hub_device_id is not None:
+            return DeviceInfo(
+                identifiers={(DOMAIN, f"{serial}_ch{channel_id}")},
+                name=f"{entry.title} — {channel_name}",
+                manufacturer=dev_info.get("Manufacturer", MANUFACTURER),
+                model=dev_info.get("DeviceModel", ""),
+                sw_version=dev_info.get("FirmwareVersion", ""),
+                via_device_id=hub_device_id,
+            )
+
+        return DeviceInfo(
+            identifiers={(DOMAIN, f"{serial}_ch{channel_id}")},
+            name=f"{entry.title} — {channel_name}",
+            manufacturer=dev_info.get("Manufacturer", MANUFACTURER),
+            model=dev_info.get("DeviceModel", ""),
+            sw_version=dev_info.get("FirmwareVersion", ""),
+        )
 
     async def _async_update_data(self) -> dict[str, Any]:
         """Poll device: alarm enable states + HDD status."""
